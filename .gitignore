@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+results/
+student_details.tex
+MH6832_Report.pdf

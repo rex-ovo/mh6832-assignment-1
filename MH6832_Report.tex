@@ -1,0 +1,78 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=0.88in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor}
+\definecolor{headingblue}{HTML}{174778}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={MH6832 Assignment 1: Portfolio optimization in a binomial market (Report)}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\newcommand{\sectiontitle}[1]{\par\addvspace{8pt}{\large\bfseries #1}\par\nobreak}
+\newcommand{\plotresult}[3][.16\textheight]{%
+  \par\smallskip\noindent\makebox[\linewidth][c]{%
+    \includegraphics[width=.9\linewidth,height=#1,keepaspectratio]{results/#2}}\par
+  \smallskip\noindent#3\par}
+\newcommand{\studentname}{\rule{3.5cm}{.35pt}}
+\newcommand{\matricnumber}{\rule{2.4cm}{.35pt}}
+\InputIfFileExists{student_details.tex}{}{}
+\begin{document}
+\begin{center}
+  {\large\bfseries [MH6832] Reinforcement Learning for Finance}\par
+  {\Large\bfseries\color{headingblue}Assignment 1: Portfolio optimization in a binomial market}\par
+  Individual assignment report
+\end{center}
+
+\textbf{Full name}\quad\studentname\hfill
+\textbf{Matriculation number}\quad\matricnumber
+
+\sectiontitle{Market and wealth grid}
+The ten stocks have independent weekly returns of $+24\%$ and $-18\%$, with up probabilities $0.42,0.44,\ldots,0.60$ in stock order. Common up and down returns let differences in probabilities and holdings drive portfolio comparisons. Use $L=8$, $x_0=12$, $H=16$, $\alpha=0.12$ and $\gamma=0.94$. These barriers center $x_0$, and the half-dollar grid gives 16 budgets. This $\alpha$ gives noticeable variation in $U_\alpha(y)=1-e^{-\alpha y}$ over the grid, and $\gamma$ gives an effective discount horizon of about 17 weeks. Utility uses raw post-trade wealth, and continuing wealth rounds down to the grid.
+
+D5 holds \$0.50 in each stock, S5 holds \$5 in stock 10, D8 holds \$1 in each of stocks 3--10, and D10 holds \$2.50 in each of stocks 7--10. The menu varies concentration and capital committed. Uninvested cash earns zero. At $x_0$, S5 has mean gain \$0.360 and variance $1.0584$ dollars squared, versus \$0.171 and $0.10875$ for D5. Concentrating the same capital raises the mean gain and the variance. Two fully up weeks in D10 yield $12\to14.40\mapsto14\to16.40$, so the upper exit is reachable.
+
+\sectiontitle{Task 1. Value iteration}
+\plotresult{value_iteration.pdf}{\textbf{Figure 1.} Synchronous sweeps from $v_0=0$ reached the stopping tolerance $\eta=10^{-11}$ at sweep 384. Final $v_k(x_0)=12.5582821147$, with D8 greedy at $x_0$.}
+
+\sectiontitle{Task 2. Policy iteration}
+\plotresult{policy_iteration.pdf}{\textbf{Figure 2.} Value at $x_0$ after each policy evaluation. The final value $12.5582821148$ is the Task~3 benchmark.}
+\textbf{Table 1.} Portfolio choices at selected wealth levels.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Wealth & Initial portfolio & After first improvement & Final portfolio\\
+\midrule
+\$8  & D5 & S5  & S5\\
+\$10 & D5 & D10 & D10\\
+\$12 & D5 & D10 & D8\\
+\$15 & D5 & D5  & D5\\
+\bottomrule
+\end{tabular}
+\end{center}
+The initial policy used D5 everywhere. Each evaluation solved $(I-\gamma P_\pi)v_\pi=r_\pi$ with residual tolerance $10^{-12}$. Improvement retained the current action within $10^{-12}$ of the maximum. The maximum across-grid difference from Task~1 was $1.45\times10^{-10}$, within $2\times10^{-10}$. All greedy choices agreed.
+
+\newpage
+\sectiontitle{Task 3. First-visit Monte Carlo control}
+The uniform-action pilot from $x_0$ (1,000 episodes, seed 683200) averaged 23.51 weeks, with maximum 130 weeks. This supported training 60,000 full episodes per run. All runs used zero initial $\widehat q$, D5 as the initial greedy action, and menu order to break ties. Exploring starts drew uniformly from feasible state--portfolio pairs (seed 683201), then followed the greedy policy. The two on-policy runs started at $x_0$ with fixed $\varepsilon=0.05$ (seed 683202) and $\varepsilon=0.20$ (seed 683203), including exploration on the first action.
+
+\plotresult[.20\textheight]{exploration_sensitivity.pdf}{\textbf{Figure 3.} Optimality gap $v^*(x_0)-v_{\pi_n}(x_0)$ after $n$ episodes. Exact evaluation uses the greedy policy for exploring starts and retains exploration for each $\varepsilon$-greedy policy. At 100 and 60{,}000 episodes, the greedy portfolios at $x_0$ were S5$\to$D8 (exploring starts), D5$\to$D10 ($\varepsilon=0.05$), and S5$\to$D5 ($\varepsilon=0.20$).}
+
+From the first to the last checkpoint, the gaps fell from 0.284 to 0.092, 0.894 to 0.274, and 1.285 to 0.686, respectively. Progress was uneven: the exploring-starts gap rose at 1,000 episodes before falling. A larger $\varepsilon$ samples alternatives more often during training and continues to assign them more probability at evaluation. In these runs, $\varepsilon=0.20$ had the largest gap at every checkpoint.
+
+\smallskip
+\textbf{Table 2.} Exit outcomes from $x_0$ over 10,000 fresh episodes per policy.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Policy & Fraction $Y_\tau<L$ & Fraction $Y_\tau\ge H$ & Mean $\tau$ (weeks)\\
+\midrule
+Greedy after exploring starts & 0.3245 & 0.6755 & 196.8735\\
+$\varepsilon$-greedy ($\varepsilon=0.05$) & 0.3243 & 0.6757 & 164.0079\\
+\bottomrule
+\end{tabular}
+\end{center}
+The test seeds were 683204 and 683205, respectively. At $x_0$, exploring starts chose D8 and the $\varepsilon=0.05$ policy chose D10 with probability 0.9625. D10 has higher gain variance ($1.079$ versus $0.349$ dollars squared). At \$14, D10 has a 10.52\% chance of reaching the upper barrier in one week, versus zero for D8. This illustrates how a larger position can hasten exit. The $\varepsilon=0.05$ policy averaged about 33 fewer weeks, with nearly the same exit fractions.
+
+\sectiontitle{Remark}
+None. ChatGPT/Codex assisted with the implementation, verification, and report drafting.
+\end{document}
